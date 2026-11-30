@@ -1,6 +1,8 @@
 # Bloom Studio
 A static editor and recipient experience using the supplied bouquet drawing code. No install/build dependencies for the frontend. No accounts required for visitors.
 
+website link :- https://tnbt01.github.io/Bloom/
+
 ## Run locally
 From the project folder: `python -m http.server 8000 --directory site` and open http://localhost:8000. Preview works immediately; sharing needs Supabase. Tap Bloom again in the preview or recipient page to restart both the bouquet and uploaded music.
 
