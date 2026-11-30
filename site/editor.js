@@ -1,0 +1,19 @@
+import {DEFAULT,normalize,checkAudio} from './shared.js';
+import {experience} from './experience.js';
+import {FUNCTION_URL} from './config.js';
+const $=id=>document.getElementById(id), form=$('editor'), preview=experience($('preview'),refresh);
+let theme=DEFAULT.theme,file=null,url='',busy=false,link='',timer;
+$('background').value=DEFAULT.background.join('\n');$('main').value=DEFAULT.main;$('sub').value=DEFAULT.sub;
+function data(){return normalize({background:$('background').value.split(/\r?\n/).filter(x=>x.trim()),main:$('main').value,sub:$('sub').value,theme,speed:Number($('speed').value)});}
+function status(msg='',error=false){$('status').textContent=msg;$('status').classList.toggle('error',error);}
+function refresh(){clearTimeout(timer);try{preview.set(data(),url);status();return true;}catch(e){status(e.message,true);return false;}}
+function queue(){clearTimeout(timer);timer=setTimeout(refresh,150);}
+for(const id of ['background','main','sub','speed'])$(id).addEventListener('input',queue);
+for(const button of document.querySelectorAll('[data-theme]'))button.addEventListener('click',()=>{theme=button.dataset.theme;for(const b of document.querySelectorAll('[data-theme]'))b.setAttribute('aria-pressed',String(b===button));refresh();});
+function clearFile(){preview.pause();if(url)URL.revokeObjectURL(url);url='';file=null;$('music').value='';$('rights').checked=false;$('rights-wrap').hidden=true;$('remove').hidden=true;$('music-info').textContent='Choose an audio file from your phone. Max 5 MB.';}
+$('music').addEventListener('change',()=>{const chosen=$('music').files[0];clearFile();try{checkAudio(chosen);if(chosen){file=chosen;url=URL.createObjectURL(file);$('music-info').textContent=`${file.name} · ${(file.size/1_000_000).toFixed(2)} MB`;$('rights-wrap').hidden=false;$('remove').hidden=false;}refresh();}catch(e){refresh();status(e.message,true);}});
+$('remove').addEventListener('click',()=>{clearFile();refresh();});
+form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;clearTimeout(timer);try{const config=data();if(file&&!$('rights').checked)throw Error('Confirm that you have permission to share the music.');if(FUNCTION_URL.includes('YOUR_PROJECT_REF'))throw Error('Sharing is not configured yet. The preview works locally; connect Supabase in config.js.');busy=true;const fields=[...form.querySelectorAll('input,textarea,select,button')];fields.forEach(x=>x.disabled=true);$('result').hidden=true;status('Creating your surprise…');try{const body=new FormData();body.append('config',JSON.stringify(config));if(file){body.append('audio',file,file.name);body.append('rights','yes');}const res=await fetch(`${FUNCTION_URL}?action=create`,{method:'POST',body,signal:AbortSignal.timeout(90000)});const result=await res.json();if(!res.ok)throw Error(result.error||'Could not create the link.');const target=new URL('view.html',location.href);target.searchParams.set('id',result.id);link=target.href;$('share-link').href=link;$('share-link').textContent=link;$('expires').textContent=`Expires ${new Date(result.expires_at).toLocaleString()}.`;$('copy-status').textContent='';$('result').hidden=false;status('Created successfully.');}finally{busy=false;fields.forEach(x=>x.disabled=false);}}catch(e){status(e.message||'Could not create the link.',true);}});
+async function copy(){try{await navigator.clipboard.writeText(link);$('copy-status').textContent='Link copied!';}catch{$('copy-status').textContent='Select and copy the link above.';}}
+$('copy').addEventListener('click',copy);$('share').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({title:'A little something for you ♡',url:link});}catch(e){if(e.name!=='AbortError')await copy();}}else await copy();});
+window.addEventListener('pagehide',()=>preview.pause());refresh();
